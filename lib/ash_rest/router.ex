@@ -25,6 +25,11 @@ defmodule AshRest.Router do
       when `oaskit` is available and `:open_api` is enabled.
     * `:open_api_info` - keyword list merged into the document's `info`
       (`:title`, `:version`, `:description`).
+    * `:error_responses` - error statuses that plugs in front of the router can send,
+      documented on every operation with the error envelope, e.g. `[401]` for an
+      authentication plug or `[{429, "Too many requests: retry after a minute."}]`. Each
+      entry is a status or `{status, description}`. Send these errors with
+      `AshRest.Errors.send_error/5` so they use the same envelope.
     * `:show_raised_errors?` - show the messages of raised exceptions. Defaults to the
       domain's `rest.show_raised_errors?`, else `false`.
     * `:error_handler` - an `AshRpc.ErrorHandler` module or `{m, f, a}` (called as
@@ -78,6 +83,8 @@ defmodule AshRest.Router do
             if(oaskit? and @ash_rest_open_api, do: "/docs", else: false)
           ),
         open_api_info: Keyword.get(opts, :open_api_info, []),
+        error_responses:
+          AshRest.OpenApi.validate_error_responses!(Keyword.get(opts, :error_responses, [])),
         show_raised_errors?: Keyword.get(opts, :show_raised_errors?),
         error_handler: Keyword.get(opts, :error_handler)
       ]

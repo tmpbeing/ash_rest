@@ -38,7 +38,25 @@ Everything below changes only the document, never the wire format.
 | resource schema description | the Ash resource `description` | `open_api.description` |
 | field descriptions | the Ash `description` of attributes, calculations, aggregates and relationships | set them in Ash |
 | request body field descriptions | the Ash `description` of action arguments and accepted attributes | set them in Ash |
+| length and range keywords (`minLength`, `maximum`, `minItems`, ...) | the Ash type constraints of fields and inputs (see below) | set them in Ash |
+| error responses sent outside AshRest (e.g. `401`) | not documented | router `error_responses:` |
 | anything else (servers, security schemes, `x-` extensions) | not generated | router `modify_open_api/1` |
+
+## Constraints
+
+Constraints that JSON Schema can express are copied from the Ash types of fields, action arguments
+and accepted attributes, in responses and request bodies alike:
+
+| Ash type | constraint | JSON Schema |
+|---|---|---|
+| `:string`, `:ci_string` | `min_length`, `max_length` | `minLength`, `maxLength` |
+| `:integer`, `:float` | `min`, `max` | `minimum`, `maximum` |
+| `:integer`, `:float` | `greater_than`, `less_than` | `exclusiveMinimum`, `exclusiveMaximum` |
+| `{:array, _}` | `min_length`, `max_length` | `minItems`, `maxItems` (item constraints apply to `items`) |
+| `:atom` | `one_of` | `enum` |
+
+Other constraints (`match`, `trim?`, `allow_empty?`, ...) are not documented; requests that break
+them still fail with `invalid_argument`/`invalid_attribute`.
 
 ## Documenting an endpoint
 
@@ -159,3 +177,19 @@ end
 
 `oaskit` validates the final document against the OpenAPI 3.1 schema when it builds the spec, so a
 broken modification fails loudly at boot or in `mix openapi.dump`.
+
+## Errors sent outside AshRest
+
+The document lists the errors AshRest itself can send (`400`, `403`, `404`, `413`, `415`, `500`).
+A plug in front of the router can send others, most often a `401` from authentication. Declare
+them on the router so every operation documents them, with the error envelope as their schema:
+
+```elixir
+use AshRest.Router,
+  domains: [MyApp.Blog],
+  error_responses: [401, {429, "Too many requests: retry after a minute."}]
+```
+
+A bare status gets a generic description. Send these errors with `AshRest.Errors.send_error/5`
+so they match the envelope. With response validation on in tests, they validate like any
+other response.

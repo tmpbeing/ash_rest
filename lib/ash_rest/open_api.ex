@@ -62,19 +62,106 @@ defmodule AshRest.OpenApi do
         {Map.update(paths, path, %{method => operation}, &Map.put(&1, method, operation)), reg}
       end)
 
+    extra_responses = extra_error_responses(router)
+
     spec =
       %{
         "openapi" => "3.1.0",
         "info" => info(router),
-        "paths" => paths,
+        "paths" => add_error_responses(paths, extra_responses),
         "components" => %{
           "schemas" => Map.merge(Schema.schemas(reg), error_schemas()),
-          "responses" => error_response_components()
+          "responses" => Map.merge(error_response_components(), extra_components(extra_responses))
         }
       }
       |> maybe_put("tags", tags(router, paths))
 
     modify(router, spec)
+  end
+
+  @doc false
+  # Normalizes and checks the router's `:error_responses` option at compile time.
+  @spec validate_error_responses!(term()) :: [{400..599, String.t() | nil}]
+  def validate_error_responses!(entries) when is_list(entries) do
+    Enum.map(entries, fn
+      status when is_integer(status) and status in 400..599 ->
+        {status, nil}
+
+      {status, description}
+      when is_integer(status) and status in 400..599 and is_binary(description) ->
+        {status, description}
+
+      other ->
+        raise ArgumentError,
+              "invalid :error_responses entry #{inspect(other)}: expected an error status " <>
+                "(400..599) or {status, description}"
+    end)
+  end
+
+  def validate_error_responses!(other) do
+    raise ArgumentError,
+          "invalid :error_responses #{inspect(other)}: expected a list of statuses or " <>
+            "{status, description} tuples"
+  end
+
+  @extra_error_descriptions %{
+    401 => "The request is not authenticated: credentials are missing or invalid.",
+    402 => "Payment is required to perform this action.",
+    409 => "The request conflicts with the current state of the resource.",
+    422 => "The request is well-formed but cannot be processed.",
+    429 => "Too many requests: slow down and retry later.",
+    503 => "The service is temporarily unavailable: retry later."
+  }
+
+  # `[{"401", "Unauthorized", description}]`: the router's `:error_responses`.
+  defp extra_error_responses(router) do
+    Enum.map(router.__ash_rest__(:error_responses), fn {status, description} ->
+      phrase = reason_phrase(status)
+
+      name =
+        if phrase,
+          do: String.replace(phrase, ~r/[^A-Za-z0-9]/, ""),
+          else: "Status#{status}"
+
+      description =
+        description || Map.get(@extra_error_descriptions, status) ||
+          if(phrase, do: phrase <> ".", else: "HTTP #{status} error.")
+
+      {Integer.to_string(status), name, description}
+    end)
+  end
+
+  # Plug knows the registered statuses only (`499` has no reason phrase).
+  defp reason_phrase(status) do
+    Plug.Conn.Status.reason_phrase(status)
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp add_error_responses(paths, []), do: paths
+
+  defp add_error_responses(paths, extra) do
+    Map.new(paths, fn {path, operations} ->
+      {path,
+       Map.new(operations, fn {method, operation} ->
+         responses =
+           Enum.reduce(extra, operation["responses"], fn {status, name, _description}, acc ->
+             Map.put_new(acc, status, %{"$ref" => "#/components/responses/#{name}"})
+           end)
+
+         {method, Map.put(operation, "responses", responses)}
+       end)}
+    end)
+  end
+
+  defp extra_components(extra) do
+    Map.new(extra, fn {_status, name, description} ->
+      {name,
+       %{
+         "description" => description,
+         "content" => %{@json => %{"schema" => Schema.ref("Error")}}
+       }}
+    end)
   end
 
   # The router's `modify_open_api/1` runs last, on the finished document.
