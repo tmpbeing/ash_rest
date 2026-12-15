@@ -353,56 +353,64 @@ defmodule AshRest.OpenApi.Schema do
   query parameters; the two only differ for decimals (strings out, numbers or
   strings in). Returns the schema and the registry with any components it
   needed.
+
+  Length and range constraints become JSON Schema keywords: `min_length` /
+  `max_length` of strings (`minLength`/`maxLength`) and arrays
+  (`minItems`/`maxItems`), and `min` / `max` / `greater_than` / `less_than` of
+  integers and floats (`minimum`/`maximum`/`exclusiveMinimum`/`exclusiveMaximum`).
   """
   @spec type(t(), Type.t() | nil, direction()) :: {schema(), t()}
-  def type(reg, type, direction \\ :output)
+  def type(reg, type, direction \\ :output) do
+    {schema, reg} = base_type(reg, type, direction)
+    {constrain(schema, type), reg}
+  end
 
-  def type(reg, nil, _direction), do: {%{}, reg}
+  defp base_type(reg, nil, _direction), do: {%{}, reg}
 
-  def type(reg, %Type{kind: kind}, _direction)
-      when kind in [:string, :ci_string, :atom, :binary],
-      do: {%{"type" => "string"}, reg}
+  defp base_type(reg, %Type{kind: kind}, _direction)
+       when kind in [:string, :ci_string, :atom, :binary],
+       do: {%{"type" => "string"}, reg}
 
-  def type(reg, %Type{kind: :uuid}, _direction),
+  defp base_type(reg, %Type{kind: :uuid}, _direction),
     do: {%{"type" => "string", "format" => "uuid"}, reg}
 
-  def type(reg, %Type{kind: :date}, _direction),
+  defp base_type(reg, %Type{kind: :date}, _direction),
     do: {%{"type" => "string", "format" => "date"}, reg}
 
-  def type(reg, %Type{kind: kind}, _direction) when kind in [:time, :time_usec],
+  defp base_type(reg, %Type{kind: kind}, _direction) when kind in [:time, :time_usec],
     do: {%{"type" => "string", "format" => "time"}, reg}
 
-  def type(reg, %Type{kind: kind}, _direction)
-      when kind in [:datetime, :utc_datetime, :utc_datetime_usec],
-      do: {%{"type" => "string", "format" => "date-time"}, reg}
+  defp base_type(reg, %Type{kind: kind}, _direction)
+       when kind in [:datetime, :utc_datetime, :utc_datetime_usec],
+       do: {%{"type" => "string", "format" => "date-time"}, reg}
 
-  def type(reg, %Type{kind: :naive_datetime}, _direction),
+  defp base_type(reg, %Type{kind: :naive_datetime}, _direction),
     do: {%{"type" => "string", "description" => "ISO 8601 datetime without offset"}, reg}
 
-  def type(reg, %Type{kind: :duration}, _direction),
+  defp base_type(reg, %Type{kind: :duration}, _direction),
     do: {%{"type" => "string", "description" => "ISO 8601 duration"}, reg}
 
-  def type(reg, %Type{kind: :integer}, _direction), do: {%{"type" => "integer"}, reg}
-  def type(reg, %Type{kind: :float}, _direction), do: {%{"type" => "number"}, reg}
-  def type(reg, %Type{kind: :boolean}, _direction), do: {%{"type" => "boolean"}, reg}
+  defp base_type(reg, %Type{kind: :integer}, _direction), do: {%{"type" => "integer"}, reg}
+  defp base_type(reg, %Type{kind: :float}, _direction), do: {%{"type" => "number"}, reg}
+  defp base_type(reg, %Type{kind: :boolean}, _direction), do: {%{"type" => "boolean"}, reg}
 
-  def type(reg, %Type{kind: :decimal}, :output),
+  defp base_type(reg, %Type{kind: :decimal}, :output),
     do: {%{"type" => "string", "description" => "Decimal number as a string"}, reg}
 
-  def type(reg, %Type{kind: :decimal}, :input),
+  defp base_type(reg, %Type{kind: :decimal}, :input),
     do: {%{"type" => ["number", "string"], "description" => "Decimal number"}, reg}
 
-  def type(reg, %Type{kind: :enum, values: values}, _direction) when is_list(values),
+  defp base_type(reg, %Type{kind: :enum, values: values}, _direction) when is_list(values),
     do: {%{"type" => "string", "enum" => Enum.map(values, &to_string/1)}, reg}
 
-  def type(reg, %Type{kind: :enum}, _direction), do: {%{"type" => "string"}, reg}
+  defp base_type(reg, %Type{kind: :enum}, _direction), do: {%{"type" => "string"}, reg}
 
-  def type(reg, %Type{kind: :array, item_type: item_type}, direction) do
+  defp base_type(reg, %Type{kind: :array, item_type: item_type}, direction) do
     {items, reg} = type(reg, item_type, direction)
     {%{"type" => "array", "items" => items}, reg}
   end
 
-  def type(reg, %Type{kind: :union} = union, direction) do
+  defp base_type(reg, %Type{kind: :union} = union, direction) do
     names = Custom.type_member_names(union)
 
     {members, reg} =
@@ -423,7 +431,7 @@ defmodule AshRest.OpenApi.Schema do
     {%{"oneOf" => members}, reg}
   end
 
-  def type(reg, %Type{kind: :embedded_resource} = type, direction) do
+  defp base_type(reg, %Type{kind: :embedded_resource} = type, direction) do
     module = Type.effective_resource(type)
 
     case embedded_definition(reg, type) do
@@ -437,12 +445,12 @@ defmodule AshRest.OpenApi.Schema do
     end
   end
 
-  def type(reg, %Type{kind: :resource} = type, _direction) do
+  defp base_type(reg, %Type{kind: :resource} = type, _direction) do
     module = Type.effective_resource(type)
     if exposed?(reg, module), do: resource(reg, module), else: {%{"type" => "object"}, reg}
   end
 
-  def type(reg, %Type{kind: :type_ref, module: module}, direction) do
+  defp base_type(reg, %Type{kind: :type_ref, module: module}, direction) do
     case Map.get(reg.type_lookup, module) do
       %Type{kind: :type_ref} ->
         {%{}, reg}
@@ -457,8 +465,8 @@ defmodule AshRest.OpenApi.Schema do
     end
   end
 
-  def type(reg, %Type{kind: kind} = type, direction)
-      when kind in [:map, :struct, :keyword, :tuple] do
+  defp base_type(reg, %Type{kind: kind} = type, direction)
+       when kind in [:map, :struct, :keyword, :tuple] do
     module = Type.effective_module(type)
 
     cond do
@@ -486,7 +494,7 @@ defmodule AshRest.OpenApi.Schema do
     end
   end
 
-  def type(reg, %Type{}, _direction), do: {%{}, reg}
+  defp base_type(reg, %Type{}, _direction), do: {%{}, reg}
 
   # Typed maps, structs, keywords and tuples are objects keyed by field name.
   defp fields_schema(reg, type, direction) do
@@ -590,7 +598,8 @@ defmodule AshRest.OpenApi.Schema do
     schema = %{
       "type" => "object",
       "description" =>
-        Info.open_api_description(module) || res.description || "A #{rest_type} record.",
+        Info.open_api_description(module) || res.description ||
+          "#{indefinite_article(rest_type)} #{rest_type} record.",
       "required" => required,
       "properties" =>
         %{"type" => %{"const" => rest_type, "description" => "The resource type."}}
@@ -711,4 +720,39 @@ defmodule AshRest.OpenApi.Schema do
 
   defp maybe_put(schema, _key, nil), do: schema
   defp maybe_put(schema, key, value), do: Map.put(schema, key, value)
+
+  # The Ash type constraints JSON Schema can express: string and array lengths and
+  # numeric bounds. Others (`match`, `trim?`, ...) only show up as validation errors.
+  defp constrain(schema, %Type{kind: kind, constraints: [_ | _] = constraints})
+       when kind in [:string, :ci_string] do
+    schema
+    |> maybe_put("minLength", non_neg_integer(constraints[:min_length]))
+    |> maybe_put("maxLength", non_neg_integer(constraints[:max_length]))
+  end
+
+  defp constrain(schema, %Type{kind: kind, constraints: [_ | _] = constraints})
+       when kind in [:integer, :float] do
+    schema
+    |> maybe_put("minimum", number(constraints[:min]))
+    |> maybe_put("maximum", number(constraints[:max]))
+    |> maybe_put("exclusiveMinimum", number(constraints[:greater_than]))
+    |> maybe_put("exclusiveMaximum", number(constraints[:less_than]))
+  end
+
+  defp constrain(schema, %Type{kind: :array, constraints: [_ | _] = constraints}) do
+    schema
+    |> maybe_put("minItems", non_neg_integer(constraints[:min_length]))
+    |> maybe_put("maxItems", non_neg_integer(constraints[:max_length]))
+  end
+
+  defp constrain(schema, _type), do: schema
+
+  defp non_neg_integer(value) when is_integer(value) and value >= 0, do: value
+  defp non_neg_integer(_value), do: nil
+
+  defp number(value) when is_number(value), do: value
+  defp number(_value), do: nil
+
+  defp indefinite_article(<<first::utf8, _::binary>>) when first in ~c"aeiouAEIOU", do: "An"
+  defp indefinite_article(_word), do: "A"
 end

@@ -9,6 +9,26 @@ SPDX-License-Identifier: MIT
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+
+- Router option `:error_responses`: error statuses sent by plugs in front of the router (e.g.
+  `401` from authentication, `429` from a rate limiter), documented on every operation with the
+  error envelope.
+- OpenAPI schemas carry the Ash length and range constraints of fields and inputs: `minLength` /
+  `maxLength`, `minimum` / `maximum`, `exclusiveMinimum` / `exclusiveMaximum`, `minItems` /
+  `maxItems`.
+
+### Fixed
+
+- The default description of a resource schema uses the right article ("An item record.").
+
+### Documentation
+
+- Minimum versions (Elixir 1.15, Ash 3.37) and the Ash string length setting an upgrade may need.
+- Rejecting unauthenticated requests with the error envelope.
+
 ## v0.1.0 (unreleased)
 
 First version: a flat, Stripe-style REST API for Ash resources, built on `ash_rpc`.

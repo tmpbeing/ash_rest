@@ -11,6 +11,10 @@ mount and a test.
 
 ## 1. Install
 
+AshRest needs Elixir 1.15 or later and Ash 3.37 or later. If you upgrade Ash to get there, recent
+Ash releases also require `config :ash, :default_string_length_count` (`:codepoints` for new apps)
+once a string has a `min_length`/`max_length` constraint.
+
 AshRest is not on Hex yet. Add it, and optionally `oaskit` for the OpenAPI document, to
 `mix.exs`:
 
@@ -100,6 +104,7 @@ Router options:
 | `:open_api` | `"/openapi.json"` with oaskit, else `false` | path of the OpenAPI document |
 | `:docs` | `"/docs"` with oaskit and `:open_api`, else `false` | path of a Redoc page |
 | `:open_api_info` | `[]` | `:title`, `:version`, `:description` of the document |
+| `:error_responses` | `[]` | error statuses sent by plugs in front of the router, documented on every operation (see [Actors and tenants](#5-actors-and-tenants)) |
 | `:error_handler` | the domain's, else none | see [Errors](errors.md) |
 | `:show_raised_errors?` | the domain's, else `false` | see [Errors](errors.md) |
 
@@ -163,6 +168,48 @@ Policies then apply as usual. A forbidden request is a `403`:
 ```json
 {"error": {"code": "forbidden", "message": "forbidden", "status": 403}}
 ```
+
+### Rejecting unauthenticated requests
+
+A plug that rejects a request before it reaches the router (a missing or revoked API key, a rate
+limit) should answer with the same envelope, using `AshRest.Errors.send_error/5`, and the router
+should declare that status with `:error_responses` so the OpenAPI document lists it on every
+operation:
+
+```elixir
+defmodule MyAppWeb.Plugs.ApiKeyAuth do
+  @behaviour Plug
+
+  @impl true
+  def init(opts), do: opts
+
+  @impl true
+  def call(conn, _opts) do
+    case MyApp.Accounts.api_key_from_header(conn) do
+      {:ok, api_key} ->
+        Ash.PlugHelpers.set_actor(conn, api_key)
+
+      :error ->
+        conn
+        |> AshRest.Errors.send_error(401, "unauthorized", "Send a valid API key.")
+        |> Plug.Conn.halt()
+    end
+  end
+end
+```
+
+```elixir
+defmodule MyAppWeb.RestRouter do
+  use AshRest.Router,
+    domains: [MyApp.Blog],
+    error_responses: [401, {429, "Too many requests: retry after a minute."}]
+end
+```
+
+Each entry is a status or `{status, description}`. It becomes a response component named after
+the status (`Unauthorized`, `TooManyRequests`) with the error envelope as its schema, referenced
+from every operation. Add the matching security scheme with `modify_open_api/1` (see
+[OpenAPI](open-api.md#changing-anything-else)).
 
 ## 6. Try it
 

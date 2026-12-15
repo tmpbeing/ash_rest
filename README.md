@@ -42,6 +42,11 @@ result becomes a status code and a flat JSON response.
 
 ## Installation
 
+AshRest needs Elixir 1.15 or later and Ash 3.37 or later (`{:ash, "~> 3.37"}`). If you upgrade
+Ash to get there, note that recent Ash releases also require
+`config :ash, :default_string_length_count` (`:codepoints` for new apps) as soon as a string
+attribute or argument has a `min_length`/`max_length` constraint.
+
 AshRest is not on Hex yet. Add it from GitHub. `ash_rpc` comes along as a git dependency of
 AshRest, so you don't need to list it yourself. If you do depend on `ash_rpc` directly, use the
 same commit as AshRest or `override: true`.
