@@ -23,13 +23,17 @@ defmodule AshRest.Resource.Verifiers.VerifyOpenApi do
 
     errors =
       schema_name_errors(dsl, module) ++
-        Enum.flat_map(Verifier.get_entities(dsl, [:rest, :routes]), &parameter_errors(&1, module))
+        parameter_errors(Verifier.get_entities(dsl, [:rest, :routes]), module)
 
     case errors do
       [] -> :ok
       errors -> {:error, errors}
     end
   end
+
+  @doc false
+  @spec parameter_errors([AshRest.Resource.Route.t()], module()) :: [Exception.t()]
+  def parameter_errors(routes, module), do: Enum.flat_map(routes, &route_errors(&1, module))
 
   defp schema_name_errors(dsl, module) do
     case Verifier.get_option(dsl, [:rest, :open_api], :schema_name) do
@@ -53,9 +57,9 @@ defmodule AshRest.Resource.Verifiers.VerifyOpenApi do
     end
   end
 
-  defp parameter_errors(%{parameter_descriptions: []}, _module), do: []
+  defp route_errors(%{parameter_descriptions: []}, _module), do: []
 
-  defp parameter_errors(route, module) do
+  defp route_errors(route, module) do
     allowed = path_params(route.route) ++ Enum.map(route.query_params, &to_string/1)
 
     case Enum.reject(Keyword.keys(route.parameter_descriptions), &(to_string(&1) in allowed)) do

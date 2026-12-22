@@ -13,12 +13,15 @@ It is not AshJsonApi: there are no `attributes`/`relationships` envelopes and no
 
 ## Configuration
 
-- Add `extensions: [AshRest]` to the resource and a `rest` block with a required `base`
-  (`base "/posts"`). Optional: `type` (defaults to the underscored module name), `includes`,
+- Add `extensions: [AshRest]` to the resource and a `rest` block with a `base`
+  (`base "/posts"`, required with `routes`). Optional: `type` (defaults to the underscored module name), `includes`,
   `field_names`, `argument_names`, `include_nil_values?`.
 - Declare routes inside `rest do routes do ... end end`: `get`, `index`, `post`, `patch`,
   `delete`, `related :rel, :read`, `route :method, "/path", :action`. Paths are relative to
   `base`.
+- Or declare them in the domain, with `extensions: [AshRest.Domain]` and
+  `rest do routes do base_route "/posts", MyApp.Blog.Post do ... end end end`. The resource keeps
+  the `AshRest` extension and its other options, without `base` and `routes`.
 - Only public actions, attributes, calculations, aggregates and relationships are exposed.
   Mark them `public?: true`; for foreign keys of `belongs_to`, use `attribute_public?: true`.
 - Two routes of the same kind on one resource need distinct `name`s.

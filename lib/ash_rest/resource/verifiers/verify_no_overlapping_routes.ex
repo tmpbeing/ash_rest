@@ -19,16 +19,26 @@ defmodule AshRest.Resource.Verifiers.VerifyNoOverlappingRoutes do
   @impl true
   def verify(dsl) do
     module = Verifier.get_persisted(dsl, :module)
-    routes = Verifier.get_entities(dsl, [:rest, :routes])
 
+    case errors(Verifier.get_entities(dsl, [:rest, :routes]), module) do
+      [] -> :ok
+      errors -> {:error, errors}
+    end
+  end
+
+  @doc false
+  # `earlier_routes` are routes declared elsewhere, already checked against each other.
+  @spec errors([AshRest.Resource.Route.t()], module(), [AshRest.Resource.Route.t()]) ::
+          [Exception.t()]
+  def errors(routes, module, earlier_routes \\ []) do
     overlap_errors =
-      duplicates(routes, &{&1.method, path_shape(&1.route)}, fn earlier, route ->
+      duplicates(routes, earlier_routes, &{&1.method, path_shape(&1.route)}, fn earlier, route ->
         "Route #{VerifyActions.describe(route)} overlaps route #{VerifyActions.describe(earlier)}. " <>
           "Path parameters match any value, so both routes match the same requests."
       end)
 
     name_errors =
-      duplicates(routes, & &1.name, fn earlier, route ->
+      duplicates(routes, earlier_routes, &{&1.resource, &1.name}, fn earlier, route ->
         "Routes #{VerifyActions.describe(route)} and #{VerifyActions.describe(earlier)} both have the name #{inspect(route.name)}. " <>
           "Route names must be unique per resource: set `name` on one of them, e.g. `name: #{inspect(route.name <> "_" <> to_string(route.action))}`."
       end)
@@ -42,10 +52,6 @@ defmodule AshRest.Resource.Verifiers.VerifyNoOverlappingRoutes do
         message: message
       )
     end)
-    |> case do
-      [] -> :ok
-      errors -> {:error, errors}
-    end
   end
 
   @doc false
@@ -62,9 +68,11 @@ defmodule AshRest.Resource.Verifiers.VerifyNoOverlappingRoutes do
 
   # Returns `{route, message}` for every route whose key was already used by an
   # earlier route, in declaration order.
-  defp duplicates(routes, key_fun, message_fun) do
+  defp duplicates(routes, earlier_routes, key_fun, message_fun) do
+    seen = Map.new(earlier_routes, &{key_fun.(&1), &1})
+
     {errors, _seen} =
-      Enum.reduce(routes, {[], %{}}, fn route, {errors, seen} ->
+      Enum.reduce(routes, {[], seen}, fn route, {errors, seen} ->
         key = key_fun.(route)
 
         case Map.fetch(seen, key) do

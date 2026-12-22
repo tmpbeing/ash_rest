@@ -230,6 +230,10 @@ defmodule AshRest do
     entities: [@get, @index, @post, @patch, @delete, @related, @route]
   }
 
+  @doc false
+  @spec route_entities() :: [Spark.Dsl.Entity.t()]
+  def route_entities, do: @routes.entities
+
   @open_api %Spark.Dsl.Section{
     name: :open_api,
     describe: "Customize how the resource appears in the generated OpenAPI document.",
@@ -292,9 +296,8 @@ defmodule AshRest do
       ],
       base: [
         type: :string,
-        required: true,
         doc:
-          "The base path of every route on this resource, e.g. `\"/posts\"`. Must start with `/`."
+          "The base path of the routes declared in this resource, e.g. `\"/posts\"`. Must start with `/`. Required with `routes`."
       ],
       includes: [
         type: {:custom, __MODULE__, :validate_includes, []},
@@ -342,6 +345,9 @@ defmodule AshRest do
           delete :destroy
         end
       end
+
+  Routes can also be declared in the domain, with the `base_route` blocks of
+  `AshRest.Domain`. The resource then needs no `base` or `routes`.
 
   Use `AshRest.Resource.Info` to introspect the configuration, and `AshRest.Domain`
   for domain-wide options.

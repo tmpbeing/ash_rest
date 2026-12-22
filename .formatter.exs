@@ -6,6 +6,8 @@ spark_locals_without_parens = [
   action: 1,
   argument_names: 1,
   base: 1,
+  base_route: 2,
+  base_route: 3,
   delete: 1,
   delete: 2,
   deprecated?: 1,

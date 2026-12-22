@@ -34,21 +34,26 @@ defmodule AshRest.Resource.Verifiers.VerifyActions do
   def verify(dsl) do
     module = Verifier.get_persisted(dsl, :module)
 
-    dsl
-    |> Verifier.get_entities([:rest, :routes])
-    |> Enum.flat_map(fn route ->
-      [
-        action_error(dsl, module, route),
-        read_action_error(dsl, module, route),
-        relationship_error(dsl, module, route)
-      ]
-      |> Enum.reject(&is_nil/1)
-      |> Enum.map(&dsl_error(module, route, &1))
-    end)
-    |> case do
+    case errors(dsl, module, Verifier.get_entities(dsl, [:rest, :routes]), module) do
       [] -> :ok
       errors -> {:error, errors}
     end
+  end
+
+  @doc false
+  # `resource` is a module or its DSL state, `declared_in` the module holding the routes.
+  @spec errors(module() | Spark.Dsl.t(), module(), [AshRest.Resource.Route.t()], module()) ::
+          [Exception.t()]
+  def errors(resource, resource_module, routes, declared_in) do
+    Enum.flat_map(routes, fn route ->
+      [
+        action_error(resource, resource_module, route),
+        read_action_error(resource, resource_module, route),
+        relationship_error(resource, resource_module, route)
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map(&dsl_error(declared_in, route, &1))
+    end)
   end
 
   defp action_error(dsl, module, route) do

@@ -6,8 +6,8 @@ SPDX-License-Identifier: MIT
 
 # Routes
 
-Routes are declared per resource, inside `rest do routes do ... end end`. Every path is relative
-to the resource's `base`, and the router serves the routes of every resource in its domains.
+Routes are declared in a resource or in its domain, inside `rest do routes do ... end end`. The
+router serves both. In a resource, every path is relative to the resource's `base`:
 
 ```elixir
 rest do
@@ -29,11 +29,41 @@ rest do
 end
 ```
 
+## Routes in the domain
+
+With `extensions: [AshRest.Domain]`, a domain declares the routes of its resources in
+`base_route` blocks. They take the same routes, relative to the path of the block:
+
+```elixir
+defmodule MyApp.Blog do
+  use Ash.Domain, extensions: [AshRest.Domain]
+
+  rest do
+    routes do
+      base_route "/posts", MyApp.Blog.Post do
+        get :read
+        index :read
+        route :post, "/:id/publish", :publish
+      end
+    end
+  end
+
+  resources do
+    resource MyApp.Blog.Post
+  end
+end
+```
+
+The resource still needs `extensions: [AshRest]`, and keeps its other options (`type`,
+`includes`, `field_names`, ...) in its own `rest` block, without `base` and `routes`. A resource
+can have several `base_route` blocks, and routes in both places as long as they do not overlap.
+Overlaps are checked against every route of the domain.
+
 ## Resource options
 
 | option | default | |
 |---|---|---|
-| `base` | required | path prefix of every route, e.g. `"/posts"` |
+| `base` | required with `routes` | path prefix of the routes declared in the resource, e.g. `"/posts"` |
 | `type` | underscored module name | value of the `"type"` key of every record |
 | `includes` | `[]` | relationships that may be requested with `?include=`, as a keyword tree |
 | `field_names` | `[]` | wire names of fields, e.g. `[inserted_at: "created_at"]` |
@@ -57,7 +87,7 @@ Every route kind takes these options:
 
 | option | default | |
 |---|---|---|
-| `route` | depends on the kind | path relative to `base`; may contain `:param` segments |
+| `route` | depends on the kind | path relative to `base` or the `base_route`; may contain `:param` segments |
 | `name` | `"<type>.<kind>"` | entrypoint name and OpenAPI `operationId`; unique per resource |
 | `description` | the action's description | OpenAPI operation description |
 | `summary` | generated | OpenAPI operation summary |

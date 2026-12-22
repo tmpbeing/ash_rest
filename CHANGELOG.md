@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Routes in the domain: `base_route "/posts", MyApp.Blog.Post do ... end` in the `rest.routes`
+  section of `AshRest.Domain`. `base` is now only required on resources that declare `routes`.
 - Router option `:error_responses`: error statuses sent by plugs in front of the router (e.g.
   `401` from authentication, `429` from a rate limiter), documented on every operation with the
   error envelope.

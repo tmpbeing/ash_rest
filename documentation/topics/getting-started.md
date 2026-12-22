@@ -39,8 +39,8 @@ reference; Mix fetches it for you. Then add `:ash_rest` to `import_deps` in `.fo
 
 ## 2. Expose a resource
 
-Add the `AshRest` extension and a `rest` block. `base` is required; everything else has a
-default.
+Add the `AshRest` extension and a `rest` block. `base` is required with `routes`;
+everything else has a default.
 
 ```elixir
 defmodule MyApp.Blog.Post do
@@ -72,7 +72,8 @@ public actions can be routed. AshRest checks at compile time that every route po
 existing public action of the right type.
 
 The domain can carry an optional `rest` section with domain-wide error options (see
-[Errors](errors.md)):
+[Errors](errors.md)), and can declare the routes instead of the resources (see
+[Routes](routes.md#routes-in-the-domain)):
 
 ```elixir
 defmodule MyApp.Blog do

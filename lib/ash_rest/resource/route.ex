@@ -5,12 +5,12 @@
 # Adapted from ash_json_api (MIT), https://github.com/ash-project/ash_json_api
 defmodule AshRest.Resource.Route do
   @moduledoc """
-  A route declared in a resource's `rest.routes` section.
+  A route declared in the `rest.routes` section of a resource or a domain.
 
-  Built by the DSL entities in `AshRest` and completed by
-  `AshRest.Resource.Transformers.SetRouteDefaults`, so after compilation:
+  Built by the DSL entities in `AshRest`. As returned by `AshRest.Resource.Info.routes/1`
+  and `AshRest.Domain.Info.routes/1`:
 
-    * `route` is the full path including `base`, e.g. `"/posts/:id"`
+    * `route` is the full path including the base path, e.g. `"/posts/:id"`
     * `action_type` is the type of the resource action
     * `name` is the entrypoint name (defaults to `"<type>.<route kind>"`)
     * `resource` is the resource module

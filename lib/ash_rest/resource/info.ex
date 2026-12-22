@@ -35,11 +35,14 @@ defmodule AshRest.Resource.Info do
     end
   end
 
-  @doc "The base path of the resource's routes, e.g. `\"/posts\"` (no trailing slash). `nil` without a `rest` section."
+  @doc "The base path of the resource's routes, e.g. `\"/posts\"` (no trailing slash). `nil` when not configured."
   @spec base(resource()) :: String.t() | nil
   def base(resource), do: Extension.get_opt(resource, [:rest], :base, nil)
 
-  @doc "The resource's routes, with defaults applied and `base` prepended to every path."
+  @doc """
+  The routes declared in the resource, with defaults applied and `base` prepended to
+  every path. Routes declared in the domain are in `AshRest.Domain.Info.routes/1`.
+  """
   @spec routes(resource()) :: [Route.t()]
   def routes(resource), do: Extension.get_entities(resource, [:rest, :routes])
 

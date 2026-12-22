@@ -37,14 +37,26 @@ defmodule AshRest.Resource.Transformers.SetRouteDefaults do
 
   @impl true
   def transform(dsl) do
-    case Transformer.get_option(dsl, [:rest], :base) do
-      nil ->
-        # No `rest` section declared: nothing to complete.
-        {:ok, dsl}
+    module = Transformer.get_persisted(dsl, :module)
 
-      base ->
-        module = Transformer.get_persisted(dsl, :module)
+    case {Transformer.get_option(dsl, [:rest], :base),
+          Transformer.get_entities(dsl, @routes_path)} do
+      {nil, []} ->
+        # No routes here: they are declared in the domain, if anywhere.
+        type = Transformer.get_option(dsl, [:rest], :type) || default_type(module)
+        {:ok, Transformer.set_option(dsl, [:rest], :type, type)}
 
+      {nil, [route | _]} ->
+        {:error,
+         Spark.Error.DslError.exception(
+           module: module,
+           path: [:rest, :base],
+           location: Spark.Dsl.Entity.anno(route),
+           message:
+             "`base` is required when the resource declares `routes`, e.g. `base \"/posts\"`."
+         )}
+
+      {base, _routes} ->
         with {:ok, base} <- normalize_base(dsl, module, base) do
           type = Transformer.get_option(dsl, [:rest], :type) || default_type(module)
 
@@ -100,13 +112,23 @@ defmodule AshRest.Resource.Transformers.SetRouteDefaults do
   end
 
   defp set_defaults(route, dsl, module, base, type) do
-    action = Ash.Resource.Info.action(dsl, route.action)
+    complete(%{route | resource: module, route: full_path(base, route)}, dsl, type)
+  end
+
+  @doc false
+  @spec full_path(String.t(), AshRest.Resource.Route.t()) :: String.t()
+  def full_path(base, route), do: join_path(base, route.route || default_route(route))
+
+  @doc false
+  # Sets what depends on the resource, a module or its DSL state.
+  @spec complete(AshRest.Resource.Route.t(), module() | Spark.Dsl.t(), String.t()) ::
+          AshRest.Resource.Route.t()
+  def complete(route, resource, type) do
+    action = Ash.Resource.Info.action(resource, route.action)
 
     %{
       route
-      | resource: module,
-        route: join_path(base, route.route || default_route(route)),
-        action_type: action_type(action, route),
+      | action_type: action_type(action, route),
         name: route.name || default_name(route, type)
     }
   end

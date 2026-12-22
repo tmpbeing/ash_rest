@@ -17,40 +17,49 @@ defmodule AshRest.Resource.Verifiers.VerifyPrimaryKey do
 
   @impl true
   def verify(dsl) do
-    keyed_routes =
-      dsl
-      |> Verifier.get_entities([:rest, :routes])
-      |> Enum.filter(&(&1.type in @keyed_route_types))
+    module = Verifier.get_persisted(dsl, :module)
 
-    case {keyed_routes, Ash.Resource.Info.primary_key(dsl)} do
+    case errors(dsl, module, Verifier.get_entities(dsl, [:rest, :routes]), module) do
+      [] -> :ok
+      errors -> {:error, errors}
+    end
+  end
+
+  @doc false
+  # `resource` is a module or its DSL state, `declared_in` the module holding the routes.
+  @spec errors(module() | Spark.Dsl.t(), module(), [AshRest.Resource.Route.t()], module()) ::
+          [Exception.t()]
+  def errors(resource, resource_module, routes, declared_in) do
+    keyed_routes = Enum.filter(routes, &(&1.type in @keyed_route_types))
+
+    case {keyed_routes, Ash.Resource.Info.primary_key(resource)} do
       {[], _} ->
-        :ok
+        []
 
       {_, [_key]} ->
-        :ok
+        []
 
       {[route | _] = routes, keys} ->
-        module = Verifier.get_persisted(dsl, :module)
-
         problem =
           case keys do
-            [] -> "#{inspect(module)} has no primary key"
-            keys -> "#{inspect(module)} has a composite primary key #{inspect(keys)}"
+            [] -> "#{inspect(resource_module)} has no primary key"
+            keys -> "#{inspect(resource_module)} has a composite primary key #{inspect(keys)}"
           end
 
-        {:error,
-         Spark.Error.DslError.exception(
-           module: module,
-           path: [:rest, :routes],
-           location: Spark.Dsl.Entity.anno(route),
-           message: """
-           #{problem}, but AshRest needs exactly one primary key attribute for routes that address a single record:
+        [
+          Spark.Error.DslError.exception(
+            module: declared_in,
+            path: [:rest, :routes],
+            location: Spark.Dsl.Entity.anno(route),
+            message: """
+            #{problem}, but AshRest needs exactly one primary key attribute for routes that address a single record:
 
-           #{Enum.map_join(routes, "\n", &("  * " <> VerifyActions.describe(&1)))}
+            #{Enum.map_join(routes, "\n", &("  * " <> VerifyActions.describe(&1)))}
 
-           Composite primary keys are not supported.
-           """
-         )}
+            Composite primary keys are not supported.
+            """
+          )
+        ]
     end
   end
 end

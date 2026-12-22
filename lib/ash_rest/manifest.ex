@@ -6,7 +6,7 @@ defmodule AshRest.Manifest do
   @moduledoc """
   Builds and caches the ash_rpc-decorated `Ash.Info.Manifest` for a router.
 
-  Every route of every `AshRest` resource in the router's domains becomes one
+  Every route of the router's domains and of their `AshRest` resources becomes one
   manifest entrypoint, named after the route (`"post.get"`, `"post.index"`, …).
   The manifest is built on first use and cached in `:persistent_term`; call
   `clear/1` after hot code reloading in development.
@@ -60,11 +60,16 @@ defmodule AshRest.Manifest do
   @spec routes(module()) :: [{module(), module(), AshRest.Resource.Route.t()}]
   def routes(router) do
     for domain <- router.__ash_rest__(:domains),
-        resource <- Ash.Domain.Info.resources(domain),
-        AshRest.Resource.Info.rest_extension?(resource),
-        route <- AshRest.Resource.Info.routes(resource) do
-      {domain, resource, route}
+        route <- resource_routes(domain) ++ AshRest.Domain.Info.routes(domain) do
+      {domain, route.resource, route}
     end
+  end
+
+  defp resource_routes(domain) do
+    domain
+    |> Ash.Domain.Info.resources()
+    |> Enum.filter(&AshRest.Resource.Info.rest_extension?/1)
+    |> Enum.flat_map(&AshRest.Resource.Info.routes/1)
   end
 
   @doc "The decorated manifest resource for `module`, or nil."

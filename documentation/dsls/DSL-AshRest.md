@@ -23,6 +23,9 @@ Add it to a resource and declare a `rest` section:
       end
     end
 
+Routes can also be declared in the domain, with the `base_route` blocks of
+`AshRest.Domain`. The resource then needs no `base` or `routes`.
+
 Use `AshRest.Resource.Info` to introspect the configuration, and `AshRest.Domain`
 for domain-wide options.
 
@@ -66,8 +69,8 @@ end
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`base`](#rest-base){: #rest-base .spark-required} | `String.t` |  | The base path of every route on this resource, e.g. `"/posts"`. Must start with `/`. |
 | [`type`](#rest-type){: #rest-type } | `String.t` |  | The type name of the resource. Defaults to the underscored last segment of the module name, e.g. `BlogPost` -> `"blog_post"`. |
+| [`base`](#rest-base){: #rest-base } | `String.t` |  | The base path of the routes declared in this resource, e.g. `"/posts"`. Must start with `/`. Required with `routes`. |
 | [`includes`](#rest-includes){: #rest-includes } | `any` | `[]` | The relationships that may be included, as a keyword tree, e.g. `[author: [:profile], comments: []]`. A flat list of atoms is also accepted. |
 | [`field_names`](#rest-field_names){: #rest-field_names } | `list({atom, String.t})` | `[]` | Renames fields in input and output, e.g. `[inserted_at: "created_at"]`. Unlisted fields keep their name. |
 | [`argument_names`](#rest-argument_names){: #rest-argument_names } | `list({atom, list({atom, String.t})})` | `[]` | Renames action arguments per action, e.g. `[publish: [force?: "force"]]`. Unlisted arguments keep their name. |
